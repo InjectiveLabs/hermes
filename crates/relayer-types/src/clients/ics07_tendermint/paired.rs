@@ -427,4 +427,132 @@ mod tests {
         paired[0]["pub_key"]["value"] = json!(b64([0; 32]));
         assert!(ValidatorSet::parse(&paired, None).is_err());
     }
+
+    #[test]
+    fn encodes_activation_bridge_and_post_sunset_headers() {
+        // 1. Pre-activation bridge block (height = activation - 1):
+        //    current validators are Ed25519, signatures are 64-byte Ed25519
+        //    with empty legacy_signature, and hashed_params binds the Ed25519
+        //    current root + paired next root into header.consensus_hash.
+        let (mut bridge, ed, paired) = fixture();
+        let ed_root = ValidatorSet::parse(&ed, None).unwrap().root(false).unwrap();
+        let pq_root = ValidatorSet::parse(&paired, None)
+            .unwrap()
+            .root(false)
+            .unwrap();
+        let bridge_params = json!({
+            "block_max_bytes": "55600190",
+            "block_max_gas": "-1",
+            "pq_validators_hash": b64(ed_root),
+            "pq_next_validators_hash": b64(pq_root),
+        });
+        let encoded_params = HashedParams::deserialize(&bridge_params)
+            .unwrap()
+            .encode_to_vec();
+        {
+            let signed = &mut bridge["signed_header"];
+            signed["hashed_params"] = bridge_params;
+            signed["header"]["consensus_hash"] =
+                json!(tendermint::Hash::Sha256(Sha256::digest(encoded_params)));
+            let header: tendermint::block::Header =
+                serde_json::from_value(signed["header"].clone()).unwrap();
+            signed["commit"]["block_id"]["hash"] = json!(header.hash());
+            for sig in signed["commit"]["signatures"].as_array_mut().unwrap() {
+                sig["signature"] = sig["legacy_signature"].take();
+            }
+        }
+        let bridge_any = encode(&bridge, &ed, &ed).unwrap();
+        let bridge_wire = UpdateHeader::decode(bridge_any.value.as_slice()).unwrap();
+        let hp = bridge_wire.signed_header.hashed_params.unwrap();
+        assert_eq!(hp.pq_validators_hash, ed_root);
+        assert_eq!(hp.pq_next_validators_hash, pq_root);
+        assert_eq!(
+            bridge_wire.signed_header.commit.signatures[0]
+                .signature
+                .len(),
+            64
+        );
+        assert!(bridge_wire.signed_header.commit.signatures[0]
+            .legacy_signature
+            .is_empty());
+
+        // 2. Post-sunset block (height == sunset == 10):
+        //    validators_hash switches from projected Ed25519 root to native
+        //    paired root, and legacy_signature must be absent.
+        let block = LightBlock::new_default(10).generate().unwrap();
+        let mut sunset = json!({"signed_header": block.signed_header});
+        let sunset_ed: Vec<Value> = block
+            .validators
+            .validators()
+            .iter()
+            .map(|v| {
+                let val: tendermint_proto::types::Validator = v.clone().into();
+                json!(val)
+            })
+            .collect();
+        let mut sunset_paired = sunset_ed.clone();
+        for val in &mut sunset_paired {
+            let mut key = vec![42; ML_DSA_65_KEY];
+            key.extend(base64::decode(val["pub_key"]["value"].as_str().unwrap()).unwrap());
+            key.extend_from_slice(&10_i64.to_be_bytes());
+            val["pub_key"] = json!({"type": "cometbft/PubKeyMlDsa65Ed25519", "value": b64(key)});
+        }
+        let sunset_root = ValidatorSet::parse(&sunset_paired, None)
+            .unwrap()
+            .root(false)
+            .unwrap();
+        let sunset_params = json!({
+            "block_max_bytes": "55600190",
+            "block_max_gas": "-1",
+            "pq_validators_hash": b64(sunset_root),
+            "pq_next_validators_hash": b64(sunset_root),
+        });
+        let encoded_sunset = HashedParams::deserialize(&sunset_params)
+            .unwrap()
+            .encode_to_vec();
+        {
+            let signed = &mut sunset["signed_header"];
+            signed["hashed_params"] = sunset_params;
+            signed["header"]["validators_hash"] = json!(tendermint::Hash::Sha256(sunset_root));
+            signed["header"]["consensus_hash"] =
+                json!(tendermint::Hash::Sha256(Sha256::digest(encoded_sunset)));
+            let header: tendermint::block::Header =
+                serde_json::from_value(signed["header"].clone()).unwrap();
+            signed["commit"]["block_id"]["hash"] = json!(header.hash());
+            for sig in signed["commit"]["signatures"].as_array_mut().unwrap() {
+                sig["signature"] = json!(b64([42u8; ML_DSA_65_SIGNATURE]));
+                sig.as_object_mut().unwrap().remove("legacy_signature");
+            }
+        }
+        let post_sunset = encode_header(
+            "test-chain",
+            Height::new(0, 9).unwrap(),
+            Height::new(0, 10).unwrap(),
+            &sunset,
+            &sunset_paired,
+            &sunset_paired,
+        )
+        .unwrap();
+        let wire = UpdateHeader::decode(post_sunset.value.as_slice()).unwrap();
+        assert_eq!(
+            wire.signed_header.commit.signatures[0].signature.len(),
+            ML_DSA_65_SIGNATURE
+        );
+        assert!(wire.signed_header.commit.signatures[0]
+            .legacy_signature
+            .is_empty());
+
+        // Unexpected legacy_signature after sunset must be rejected.
+        sunset["signed_header"]["commit"]["signatures"][0]["legacy_signature"] =
+            json!(b64([7u8; 64]));
+        assert!(encode_header(
+            "test-chain",
+            Height::new(0, 9).unwrap(),
+            Height::new(0, 10).unwrap(),
+            &sunset,
+            &sunset_paired,
+            &sunset_paired,
+        )
+        .is_err());
+    }
 }

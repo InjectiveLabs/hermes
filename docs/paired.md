@@ -27,8 +27,11 @@ RUSTFLAGS='-D warnings' CARGO_INCREMENTAL=0 cargo build --locked -p ibc-relayer-
 3. Use a trusted RPC you control on `hub-1`. Set `trusted_node = true` for that
    source. This is a chain-wide Hermes setting, including any other clients
    following that source in this process. Use separate Hermes configurations
-   if other paths need local Tendermint verification. For CometBFT 0.40, set
-   `compat_mode = '0.38'` and prefer `event_source = { mode = 'pull', interval = '1s', max_retries = 4 }`
+   if other paths need local Tendermint verification. CometBFT 0.40 and 1.x
+   automatically select the `0.38` RPC dialect (explicit `compat_mode = '0.38'`
+   remains supported), and `/status`, `/consensus_params`, and `/block_results`
+   ignore post-quantum validator key types. Prefer
+   `event_source = { mode = 'pull', interval = '1s', max_retries = 4 }`
    to avoid decoding paired votes in websocket block events.
 4. Leave legacy clients out of `paired_clients`. Their updates use the usual
    `commit` and `validators` RPCs. For bidirectional native verification, also

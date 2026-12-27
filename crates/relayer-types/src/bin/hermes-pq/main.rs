@@ -134,10 +134,10 @@ impl Rpc {
                 .as_array()
                 .ok_or("missing validators")?;
             let total: usize = response["total"].as_str().ok_or("missing total")?.parse()?;
-            if response["block_height"] != height.to_string()
+            if response["block_height"].as_str() != Some(height.to_string().as_str())
                 || vals.is_empty()
                 || vals.len() > 100
-                || response["count"] != vals.len().to_string()
+                || response["count"].as_str() != Some(vals.len().to_string().as_str())
                 || *expected.get_or_insert(total) != total
                 || validators.len() + vals.len() > total
             {
@@ -168,7 +168,9 @@ impl Rpc {
 }
 
 fn parse_proof(response: &Value, key: &[u8], target: Height) -> Result<Proofs> {
-    if response["code"] != 0 || response["height"] != (target.revision_height() - 1).to_string() {
+    if response["code"] != 0
+        || response["height"].as_str() != Some((target.revision_height() - 1).to_string().as_str())
+    {
         return Err(format!("query failed or wrong proof height: {}", response["log"]).into());
     }
     if base64::decode(response["key"].as_str().ok_or("no key")?)? != key

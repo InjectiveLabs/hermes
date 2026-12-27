@@ -83,6 +83,7 @@ use crate::chain::cosmos::query::consensus_state::query_consensus_state_heights;
 use crate::chain::cosmos::query::custom::cross_chain_query_via_rpc;
 use crate::chain::cosmos::query::denom_trace::query_denom_trace;
 use crate::chain::cosmos::query::fee::query_incentivized_packet;
+use crate::chain::cosmos::query::rpc::{BlockConsensusParamsRequest, BlockResultsEventsRequest};
 use crate::chain::cosmos::query::status::{query_status, NodeStatus, StatusRequest};
 use crate::chain::cosmos::query::tx::{
     filter_matching_event, query_packets_from_block, query_packets_from_txs, query_txs,
@@ -248,7 +249,10 @@ impl CosmosSdkChain {
 
         // Check on the configured max_tx_size against the consensus parameters at latest height
         let result = self
-            .block_on(self.rpc_client.consensus_params(latest_height))
+            .block_on(
+                self.rpc_client
+                    .perform(BlockConsensusParamsRequest::new(Some(latest_height.into()))),
+            )
             .map_err(|e| {
                 Error::config_validation_json_rpc(
                     self.id().clone(),
@@ -796,24 +800,44 @@ impl CosmosSdkChain {
         let tm_height =
             tendermint::block::Height::try_from(block_height.revision_height()).unwrap();
 
-        let response = self
-            .block_on(self.rpc_client.block_results(tm_height))
-            .map_err(|e| Error::rpc(self.config.rpc_addr.clone(), e))?;
+        let (height, begin_events, end_events, finalize_events) = match self.compat_mode {
+            CompatMode::V0_34 => {
+                let response = self
+                    .block_on(self.rpc_client.block_results(tm_height))
+                    .map_err(|e| Error::rpc(self.config.rpc_addr.clone(), e))?;
+                (
+                    response.height,
+                    response.begin_block_events.unwrap_or_default(),
+                    response.end_block_events.unwrap_or_default(),
+                    response.finalize_block_events,
+                )
+            }
+            CompatMode::V0_37 | CompatMode::V0_38 => {
+                let response = self
+                    .block_on(
+                        self.rpc_client
+                            .perform(BlockResultsEventsRequest::new(tm_height)),
+                    )
+                    .map_err(|e| Error::rpc(self.config.rpc_addr.clone(), e))?;
+                (
+                    response.height,
+                    response.begin_block_events.unwrap_or_default(),
+                    response.end_block_events.unwrap_or_default(),
+                    response.finalize_block_events,
+                )
+            }
+        };
 
-        let response_height = ICSHeight::new(self.id().version(), u64::from(response.height))
+        let response_height = ICSHeight::new(self.id().version(), u64::from(height))
             .map_err(|_| Error::invalid_height_no_source())?;
 
-        let begin_block_events = response
-            .begin_block_events
-            .unwrap_or_default()
+        let begin_block_events = begin_events
             .iter()
             .filter_map(|ev| filter_matching_event(ev, request, seqs))
             .map(|ev| IbcEventWithHeight::new(ev, response_height))
             .collect();
 
-        let mut end_block_events: Vec<_> = response
-            .end_block_events
-            .unwrap_or_default()
+        let mut end_block_events: Vec<_> = end_events
             .iter()
             .filter_map(|ev| filter_matching_event(ev, request, seqs))
             .map(|ev| IbcEventWithHeight::new(ev, response_height))
@@ -824,8 +848,7 @@ impl CosmosSdkChain {
         // are no longer present. We put these in place of the end_block_events
         // in older protocol.
         end_block_events.extend(
-            response
-                .finalize_block_events
+            finalize_events
                 .iter()
                 .filter_map(|ev| filter_matching_event(ev, request, seqs))
                 .map(|ev| IbcEventWithHeight::new(ev, response_height)),

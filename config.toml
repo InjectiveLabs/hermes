@@ -477,6 +477,17 @@ memo_prefix = ''
 # Default: true
 # allow_ccq = true
 
+# Send updates of the Tendermint clients on this chain with the whole keys of the
+# counterparty's validators, if they sign with several keys, such as an Ed25519
+# and an ML-DSA-65 key. The client then verifies every key, from this update on.
+# Turn it on once this chain runs a version of ibc-go that knows such keys. See
+# docs/composite-keys.md.
+#
+# A client that has verified whole keys once gets them whatever this is set to.
+#
+# Default: false
+# composite_keys = false
+
 [[chains]]
 id = 'ibc-1'
 rpc_addr = 'http://127.0.0.1:26557'

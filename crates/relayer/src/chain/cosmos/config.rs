@@ -152,6 +152,12 @@ pub struct CosmosSdkConfig {
 
     #[serde(default = "default::allow_ccq")]
     pub allow_ccq: bool,
+
+    /// Whether updates of the Tendermint clients on this chain carry the whole
+    /// keys of validators that sign with several keys. A client that has
+    /// verified whole keys once gets them in any case.
+    #[serde(default)]
+    pub composite_keys: bool,
 }
 
 impl CosmosSdkConfig {

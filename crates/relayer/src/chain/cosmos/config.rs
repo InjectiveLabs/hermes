@@ -1,5 +1,4 @@
 use core::time::Duration;
-use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use byte_unit::Byte;
@@ -7,7 +6,7 @@ use serde_derive::{Deserialize, Serialize};
 use tendermint_rpc::Url;
 
 use ibc_relayer_types::core::ics23_commitment::specs::ProofSpecs;
-use ibc_relayer_types::core::ics24_host::identifier::{ChainId, ClientId};
+use ibc_relayer_types::core::ics24_host::identifier::ChainId;
 
 use crate::chain::cosmos::config::error::Error as ConfigError;
 use crate::config::compat_mode::CompatMode;
@@ -153,31 +152,12 @@ pub struct CosmosSdkConfig {
 
     #[serde(default = "default::allow_ccq")]
     pub allow_ccq: bool,
-
-    /// Locally hosted clients that require native CometBFT updates, mapped to
-    /// the first ML-DSA-65 consensus height on each counterparty.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub paired_clients: BTreeMap<ClientId, u64>,
 }
 
 impl CosmosSdkConfig {
     pub fn validate(&self) -> Result<(), Diagnostic<ConfigError>> {
         validate_trust_threshold(&self.id, self.trust_threshold)?;
         validate_gas_settings(&self.id, self.gas_adjustment)?;
-        for (client, activation) in &self.paired_clients {
-            if !(2..=i64::MAX as u64).contains(activation)
-                || !client
-                    .as_str()
-                    .strip_prefix("07-tendermint-")
-                    .is_some_and(|n| n.parse::<u64>().is_ok_and(|value| value.to_string() == n))
-            {
-                return Err(Diagnostic::Error(ConfigError::invalid_paired_client(
-                    self.id.clone(),
-                    client.clone(),
-                    *activation,
-                )));
-            }
-        }
         Ok(())
     }
 }

@@ -2,7 +2,9 @@
 # relaying on Injective Frontier and for the interchaintest suites.
 #
 # Usage (from the repository root):
-#   docker build -f Dockerfile.pq -t injectivelabs/hermes-pq:latest .
+#   docker build -f Dockerfile.pq -t injectivelabs/hermes-pq:local .
+#
+# .github/workflows/docker-pq.yml publishes the image to ghcr.io/injectivelabs/hermes-pq.
 
 FROM rust:1.85.0-bookworm AS build-env
 

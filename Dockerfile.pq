@@ -1,5 +1,5 @@
-# Builds a container image with both `hermes` and `hermes-pq` release binaries
-# for Injective Frontier post-quantum IBC relaying and interchaintest suites.
+# Builds a container image with the `hermes` release binary for post-quantum IBC
+# relaying on Injective Frontier and for the interchaintest suites.
 #
 # Usage (from the repository root):
 #   docker build -f Dockerfile.pq -t injectivelabs/hermes-pq:latest .
@@ -27,12 +27,12 @@ RUN ARCH=$(uname -m) && \
 
 COPY . .
 
-RUN cargo build --release --locked --bin hermes --bin hermes-pq
+RUN cargo build --release --locked --bin hermes
 
 FROM debian:bookworm-slim
 
 LABEL org.opencontainers.image.title="Injective Hermes PQ Relayer"
-LABEL org.opencontainers.image.description="Hermes IBC relayer with paired ML-DSA-65/Ed25519 ICS-07 support and hermes-pq helper"
+LABEL org.opencontainers.image.description="Hermes IBC relayer for chains whose validators sign with several keys, such as Ed25519 and ML-DSA-65"
 
 ARG UID=2000
 ARG GID=2000
@@ -47,7 +47,6 @@ RUN apt-get update && \
 WORKDIR /home/hermes
 
 COPY --chown=hermes:hermes --from=build-env /root/target/release/hermes /usr/bin/hermes
-COPY --chown=hermes:hermes --from=build-env /root/target/release/hermes-pq /usr/bin/hermes-pq
 
 USER hermes:hermes
 ENTRYPOINT ["/usr/bin/hermes"]

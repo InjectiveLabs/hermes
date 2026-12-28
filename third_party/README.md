@@ -1,7 +1,8 @@
 # Patched crates
 
 `tendermint` and `tendermint-proto` 0.40.4 as published on crates.io, plus validator keys and
-signatures of type ML-DSA-65. `[patch.crates-io]` in the root `Cargo.toml` selects them.
+signatures of type ML-DSA-65. `[patch.crates-io]` in the root `Cargo.toml` selects them, and in
+`tools/check-guide/Cargo.toml`, which is not in the workspace.
 
 The change is a backport of
 [tendermint-rs#1532](https://github.com/cometbft/tendermint-rs/pull/1532) and

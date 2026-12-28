@@ -4573,7 +4573,7 @@ dependencies = [
 
 [[package]]
 name = "ibc-relayer-cli"
-version = "1.13.2"
+version = "1.13.3-pq-inj"
 dependencies = [
  "abscissa_core",
  "clap 3.2.25",

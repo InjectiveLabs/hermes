@@ -20,7 +20,7 @@ exclude = [
 
 [workspace.dependencies]
 # Hermes dependencies
-ibc-relayer-cli      = { version = "1.13.2",  path = "crates/relayer-cli" }
+ibc-relayer-cli      = { version = "1.13.3-pq-inj",  path = "crates/relayer-cli" }
 ibc-relayer          = { version = "0.32.2", path = "crates/relayer" }
 ibc-relayer-rest     = { version = "0.32.2", path = "crates/relayer-rest" }
 ibc-relayer-types    = { version = "0.32.2", path = "crates/relayer-types" }

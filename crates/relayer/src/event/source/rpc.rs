@@ -22,7 +22,7 @@ use ibc_relayer_types::{
 };
 
 use crate::{
-    chain::tracking::TrackingId,
+    chain::{cosmos::query::rpc::BlockResultsEventsRequest, tracking::TrackingId},
     event::{bus::EventBus, error::ErrorDetail, source::Error, IbcEventWithHeight},
     telemetry,
     util::retry::ConstantGrowth,
@@ -359,31 +359,44 @@ async fn fetch_all_events(
     rpc_client: &HttpClient,
     height: BlockHeight,
 ) -> Result<Vec<abci::Event>> {
-    let mut response = rpc_client.block_results(height).await.map_err(Error::rpc)?;
-    let mut events = vec![];
+    match rpc_client.block_results(height).await {
+        Ok(mut response) => {
+            let mut events = vec![];
 
-    if let Some(begin_block_events) = &mut response.begin_block_events {
-        events.append(begin_block_events);
-    }
-
-    if let Some(txs_results) = &mut response.txs_results {
-        for tx_result in txs_results {
-            if tx_result.code != abci::Code::Ok {
-                // Transaction failed, skip it
-                continue;
+            if let Some(begin_block_events) = &mut response.begin_block_events {
+                events.append(begin_block_events);
             }
 
-            events.append(&mut tx_result.events);
+            if let Some(txs_results) = &mut response.txs_results {
+                for tx_result in txs_results {
+                    if tx_result.code != abci::Code::Ok {
+                        // Transaction failed, skip it
+                        continue;
+                    }
+
+                    events.append(&mut tx_result.events);
+                }
+            }
+
+            if let Some(end_block_events) = &mut response.end_block_events {
+                events.append(end_block_events);
+            }
+
+            events.append(&mut response.finalize_block_events);
+
+            Ok(events)
         }
+        Err(e) if matches!(e.detail(), tendermint_rpc::error::ErrorDetail::Serde(_)) => {
+            // Fall back to a minimal v0.37/v0.38/v0.40/v1.0+ event-only decoder so blocks
+            // containing PQ validator updates or PQ consensus param updates are not dropped.
+            let response = rpc_client
+                .perform(BlockResultsEventsRequest::new(height))
+                .await
+                .map_err(Error::rpc)?;
+            Ok(response.into_events())
+        }
+        Err(e) => Err(Error::rpc(e)),
     }
-
-    if let Some(end_block_events) = &mut response.end_block_events {
-        events.append(end_block_events);
-    }
-
-    events.append(&mut response.finalize_block_events);
-
-    Ok(events)
 }
 
 async fn latest_height(rpc_client: &HttpClient) -> Result<BlockHeight> {

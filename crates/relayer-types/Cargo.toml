@@ -37,7 +37,7 @@ subtle-encoding                  = { workspace = true }
 tendermint-light-client-verifier = { workspace = true, features = ["rust-crypto"] }
 tendermint-proto                 = { workspace = true }
 tendermint-testgen               = { workspace = true, optional = true }
-tendermint                       = { workspace = true, features = ["clock"] }
+tendermint                       = { workspace = true, features = ["clock", "mldsa65"] }
 time                             = { workspace = true }
 uint                             = { workspace = true }
 tracing                          = { workspace = true }

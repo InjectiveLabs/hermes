@@ -38,6 +38,13 @@ Below that share it is as safe as one that verifies first keys only. Relaying go
 on either way. Injective reports the share with
 `injectived query staking post-quantum-power`.
 
+## Validators with an ML-DSA-65 key only
+
+A validator may also have one key that is an ML-DSA-65 key. Its key and signature are
+in the usual fields of a header, and Hermes verifies them like the others. There is
+nothing to configure. The light client on the counterparty has to know ML-DSA-65, as
+CometBFT v0.38.26, v0.40 and v1.0.x do.
+
 ## Notes
 
 - With an ML-DSA-65 key a validator adds about 7 KB to a header if it signed: its

@@ -45,6 +45,8 @@ use crate::telemetry;
 use crate::util::collate::CollatedIterExt;
 use crate::util::pretty::{PrettyDuration, PrettySlice};
 
+mod key_sets;
+
 const MAX_MISBEHAVIOUR_CHECK_DURATION: Duration = Duration::from_secs(120);
 
 const MAX_RETRIES: usize = 5;
@@ -104,6 +106,17 @@ define_error! {
             [ RelayerError ]
             |e| {
                 format_args!("error raised while updating client on chain {0}: {1}", e.chain_id, e.description)
+            },
+
+        KeySets
+            {
+                client_id: ClientId,
+                chain_id: ChainId,
+                description: String
+            }
+            |e| {
+                format_args!("adding the whole validator keys to an update of client {} on chain {} failed: {}",
+                    e.client_id, e.chain_id, e.description)
             },
 
         ClientUpdateTiming
@@ -1315,6 +1328,8 @@ impl<DstChain: ChainHandle, SrcChain: ChainHandle> ForeignClient<DstChain, SrcCh
             signer,
             client_id: self.id.clone(),
         });
+
+        self.add_key_sets(trusted_height, &mut msgs)?;
 
         telemetry!(
             client_updates_submitted,

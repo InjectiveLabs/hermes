@@ -6,9 +6,15 @@ on:
   push:
     tags:
       - v[0-9]+.*
+  # Builds the binaries without releasing them
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   create-release:
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,6 +26,7 @@ jobs:
   upload-assets:
     needs:
       - create-release
+    if: ${{ !cancelled() && needs.create-release.result != 'failure' }}
     strategy:
       fail-fast: false
       matrix:
@@ -56,9 +63,12 @@ jobs:
           #     - $bin - Binary name (non-extension portion of filename).
           #     - $target - Target triple.
           #     - $tag - Tag of this release.
-          archive: $bin-$tag-$target
+          archive: $bin-${{ github.ref_name }}-$target
+          dry-run: ${{ github.ref_type != 'tag' }}
         env:
           # (required)
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # (optional)
           CARGO_PROFILE_RELEASE_LTO: true
+          # librocksdb-sys 0.11 misses an include that GCC 13 and later need
+          CXXFLAGS: -include cstdint

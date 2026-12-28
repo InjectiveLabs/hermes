@@ -27,6 +27,8 @@ env:
   RUST_BACKTRACE: short
   CARGO_NET_RETRY: 10
   RUSTUP_MAX_RETRIES: 10
+  # librocksdb-sys 0.11 misses an include that GCC 13 and later need
+  CXXFLAGS: -include cstdint
 
 # Cancel previous runs of this workflow when a new commit is added to the PR, branch or tag
 concurrency:

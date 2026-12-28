@@ -6,6 +6,7 @@ on:
       - master
     tags:
       - v[0-9]+.*
+      - '!v*-inj'
   pull_request:
     paths:
       - guide/**

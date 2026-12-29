@@ -170,6 +170,7 @@ where
         clear_interval: None,
         excluded_sequences: ExcludedSequences::new(BTreeMap::new()),
         allow_ccq: true,
+        composite_keys: false,
     }))
 }
 

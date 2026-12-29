@@ -21,6 +21,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+env:
+  # librocksdb-sys 0.11 misses an include that GCC 13 and later need
+  CXXFLAGS: -include cstdint
+
 jobs:
   cargo-doc:
     runs-on: ubuntu-latest

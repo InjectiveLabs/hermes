@@ -50,4 +50,4 @@ pub mod upgrade_chain;
 pub mod util;
 pub mod worker;
 
-pub const HERMES_VERSION: &str = "1.13.2";
+pub const HERMES_VERSION: &str = "1.13.3-pq-inj";
